@@ -1,0 +1,4 @@
+settings.txt
+.env
+*.log
+__pycache__/
