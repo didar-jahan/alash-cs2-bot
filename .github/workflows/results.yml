@@ -1,7 +1,7 @@
 name: Match results
 on:
-  # schedule:
-    # - cron: "*/15 * * * *"   # уақытша өшірулі: нәтижелерді ноутбук жариялап жатыр
+  schedule:
+    - cron: "*/15 * * * *"   # әр 15 минут (GitHub кешіктіруі мүмкін)
   workflow_dispatch:
 permissions:
   contents: write
