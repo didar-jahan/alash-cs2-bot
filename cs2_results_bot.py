@@ -264,6 +264,56 @@ def run_today(args) -> None:
     print(f"Бүгінгі кесте жарияланды: {len(ms)} матч")
 
 
+
+# ---------- Әр картадан кейінгі есеп (тек running матчтар) ----------
+MAPS_STATE = BASE_DIR / "maps_posted.json"
+
+
+def run_maps(ps_token: str, bot_token: str, chat_id: str, dry: bool = False) -> int:
+    ms = http_json("https://api.pandascore.co/csgo/matches/running?per_page=100", headers={
+        "Authorization": f"Bearer {ps_token}", "Accept": "application/json"})
+    done = set(json.loads(MAPS_STATE.read_text())) if MAPS_STATE.exists() else set()
+    sent = 0
+    for m in ms:
+        if match_tier(m) not in ALLOWED_TIERS:
+            continue
+        opps = m.get("opponents") or []
+        if len(opps) != 2:
+            continue
+        finished = sorted([g for g in (m.get("games") or []) if g.get("finished") and g.get("winner")],
+                          key=lambda g: g.get("position") or 0)
+        if not finished:
+            continue
+        keys = [f"{m['id']}:{g.get('position')}" for g in finished]
+        if all(k in done for k in keys):
+            continue
+        last = finished[-1]
+        ids = [(o.get("opponent") or {}).get("id") for o in opps]
+        names = [team_name(o) for o in opps]
+        wins = [sum(1 for g in finished if (g.get("winner") or {}).get("id") == i) for i in ids]
+        win_name = names[ids.index(last["winner"]["id"])] if last["winner"]["id"] in ids else "?"
+        if wins[1] > wins[0]:
+            names.reverse(); wins.reverse()
+        league = (m.get("league") or {}).get("name") or ""
+        serie = (m.get("serie") or {}).get("full_name") or ""
+        stage = (m.get("tournament") or {}).get("name") or ""
+        event = " ".join(x for x in [league, serie] if x) + (f" · {stage}" if stage else "")
+        post = "\n".join([
+            f"{html.escape(names[0])} {wins[0]}:{wins[1]} {html.escape(names[1])}",
+            f"🗺 {last.get('position')}-карта — {html.escape(win_name)}",
+            f"🏆 {html.escape(event)}",
+        ])
+        if dry:
+            print(post, "\n---")
+        else:
+            send_telegram(bot_token, chat_id, post)
+            sent += 1
+        done.update(keys)
+    if not dry:
+        MAPS_STATE.write_text(json.dumps(sorted(done)[-500:]))
+    return sent
+
+
 # ---------- main ----------
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -306,6 +356,11 @@ def main() -> None:
     posted = posted or set()
 
     sent = 0
+    if os.environ.get("MAP_UPDATES") == "1":
+        try:
+            sent += run_maps(ps_token, bot_token, chat_id)
+        except Exception as e:
+            print("maps error:", e)
     for m in candidates:
         if m["id"] in posted:
             continue
