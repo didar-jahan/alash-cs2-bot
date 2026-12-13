@@ -1,0 +1,520 @@
+{
+ "match_keys": [
+  "begin_at",
+  "detailed_stats",
+  "draw",
+  "end_at",
+  "forfeit",
+  "game_advantage",
+  "games",
+  "id",
+  "league",
+  "league_id",
+  "live",
+  "match_type",
+  "modified_at",
+  "name",
+  "number_of_games",
+  "opponents",
+  "original_scheduled_at",
+  "rescheduled",
+  "results",
+  "scheduled_at",
+  "serie",
+  "serie_id",
+  "slug",
+  "status",
+  "streams_list",
+  "tournament",
+  "tournament_id",
+  "videogame",
+  "videogame_title",
+  "videogame_version",
+  "winner",
+  "winner_id",
+  "winner_type"
+ ],
+ "match_sample": {
+  "id": 1868368,
+  "name": "TheChampionGG vs BBV",
+  "games": [
+   {
+    "complete": true,
+    "id": 242388,
+    "position": 1,
+    "status": "finished",
+    "length": null,
+    "finished": true,
+    "match_id": 1868368,
+    "begin_at": null,
+    "detailed_stats": false,
+    "end_at": null,
+    "forfeit": false,
+    "winner_type": "Team",
+    "winner": {
+     "id": 139500,
+     "type": "Team"
+    }
+   },
+   {
+    "complete": true,
+    "id": 242389,
+    "position": 2,
+    "status": "finished",
+    "length": null,
+    "finished": true,
+    "match_id": 1868368,
+    "begin_at": null,
+    "detailed_stats": false,
+    "end_at": null,
+    "forfeit": false,
+    "winner_type": "Team",
+    "winner": {
+     "id": 139500,
+     "type": "Team"
+    }
+   }
+  ],
+  "results": [
+   {
+    "team_id": 139314,
+    "score": 0
+   },
+   {
+    "team_id": 139500,
+    "score": 2
+   }
+  ],
+  "winner_id": 139500,
+  "number_of_games": 3,
+  "detailed_stats": false,
+  "live": {
+   "supported": false,
+   "url": null,
+   "opens_at": null
+  },
+  "streams_list": [
+   {
+    "main": true,
+    "language": "en",
+    "embed_url": "https://player.kick.com/united21_en",
+    "official": true,
+    "raw_url": "https://kick.com/united21_en"
+   }
+  ]
+ },
+ "/csgo/matches/1868368": {
+  "status": 403,
+  "body": "{\"error\":\"Access Denied\",\"message\":\"You are not authorized to access this page.\"}"
+ },
+ "/csgo/games/242388": {
+  "status": 403,
+  "body": "{\"error\":\"Access Denied\",\"message\":\"You are not authorized to access this page.\"}"
+ },
+ "/csgo/matches/1868368/players/stats": {
+  "status": 403,
+  "body": "{\"error\":\"Access Denied\",\"message\":\"You are not authorized to access this page.\"}"
+ },
+ "/csgo/matches/1868368/teams/stats": {
+  "status": 404,
+  "body": "{\"error\":\"Route not found\"}"
+ },
+ "/matches/1868368": {
+  "status": 200,
+  "body": {
+   "results": [
+    {
+     "team_id": 139314,
+     "score": 0
+    },
+    {
+     "team_id": 139500,
+     "score": 2
+    }
+   ],
+   "serie": {
+    "id": 11280,
+    "name": "",
+    "year": 2026,
+    "begin_at": "2026-12-11T14:00:00Z",
+    "end_at": "2026-12-26T22:00:00Z",
+    "winner_id": null,
+    "winner_type": "Team",
+    "slug": "cs-go-united21-60-2026",
+    "modified_at": "2026-12-11T20:29:58Z",
+    "league_id": 5078,
+    "season": "60",
+    "full_name": "Season 60 2026"
+   },
+   "league": {
+    "id": 5078,
+    "name": "United21",
+    "url": null,
+    "slug": "cs-go-united21",
+    "modified_at": "2023-12-22T16:36:10Z",
+    "image_url": "https://cdn-api.pandascore.co/images/league/image/5078/800px-united21_allmode-png"
+   },
+   "videogame_title": {
+    "id": 13,
+    "name": "Counter-Strike 2",
+    "slug": "cs-2",
+    "videogame_id": 3
+   },
+   "games": [
+    {
+     "complete": true,
+     "id": 242388,
+     "position": 1,
+     "status": "finished",
+     "length": null,
+     "finished": true,
+     "match_id": 1868368,
+     "begin_at": null,
+     "detailed_stats": false,
+     "end_at": null,
+     "forfeit": false,
+     "winner_type": "Team",
+     "winner": {
+      "id": 139500,
+      "type": "Team"
+     }
+    },
+    {
+     "complete": true,
+     "id": 242389,
+     "position": 2,
+     "status": "finished",
+     "length": null,
+     "finished": true,
+     "match_id": 1868368,
+     "begin_at": null,
+     "detailed_stats": false,
+     "end_at": null,
+     "forfeit": false,
+     "winner_type": "Team",
+     "winner": {
+      "id": 139500,
+      "type": "Team"
+     }
+    }
+   ],
+   "serie_id": 11280,
+   "end_at": null,
+   "rescheduled": false,
+   "slug": "thechampiongg-vs-bad-beavers-2026-12-11",
+   "live": {
+    "supported": false,
+    "url": null,
+    "opens_at": null
+   },
+   "winner": {
+    "id": 139500,
+    "name": "Bad Beavers",
+    "location": "TR",
+    "slug": "bad-beavers",
+    "modified_at": "2026-12-11T20:34:02Z",
+    "acronym": "BBV",
+    "image_url": "https://cdn-api.pandascore.co/images/team/image/139500/900px_bad_beavers_allmode.png",
+    "dark_mode_image_url": null
+   },
+   "begin_at": null,
+   "status": "finished",
+   "winner_type": "Team",
+   "forfeit": false,
+   "tournament": {
+    "id": 22634,
+    "name": "Group A",
+    "type": "online",
+    "country": null,
+    "begin_at": "2026-12-11T14:00:00Z",
+    "detailed_stats": false,
+    "end_at": "2026-12-19T12:00:00Z",
+    "winner_id": null,
+    "winner_type": "Team",
+    "slug": "cs-go-united21-60-2026-group-a",
+    "region": "EEU",
+    "serie_id": 11280,
+    "modified_at": "2026-12-11T21:20:39Z",
+    "league_id": 5078,
+    "prizepool": null,
+    "tier": "d",
+    "has_bracket": true,
+    "live_supported": false
+   },
+   "draw": false,
+   "number_of_games": 3,
+   "videogame": {
+    "id": 3,
+    "name": "Counter-Strike",
+    "slug": "cs-go"
+   },
+   "streams_list": [
+    {
+     "main": true,
+     "language": "en",
+     "embed_url": "https://player.kick.com/united21_en",
+     "official": true,
+     "raw_url": "https://kick.com/united21_en"
+    }
+   ],
+   "league_id": 5078,
+   "opponents": [
+    {
+     "type": "Team",
+     "opponent": {
+      "id": 139314,
+      "name": "TheChampionGG",
+      "location": "UA",
+      "slug": "thechampiongg",
+      "modified_at": "2026-12-11T20:34:02Z",
+      "acronym": null,
+      "image_url": "https://cdn-api.pandascore.co/images/team/image/139314/488px_the_champion_gg_allmode.png",
+      "dark_mode_image_url": "https://cdn-api.pandascore.co/dark_images/team/dark_image/139314/488px_the_champion_gg_allmode.png"
+     }
+    },
+    {
+     "type": "Team",
+     "opponent": {
+      "id": 139500,
+      "name": "Bad Beavers",
+      "location": "TR",
+      "slug": "bad-beavers",
+      "modified_at": "2026-12-11T20:34:02Z",
+      "acronym": "BBV",
+      "image_url": "https://cdn-api.pandascore.co/images/team/image/139500/900px_bad_beavers_allmode.png",
+      "dark_mode_image_url": null
+     }
+    }
+   ],
+   "match_type": "best_of",
+   "winner_id": 139500,
+   "id": 1868368,
+   "videogame_version": null,
+   "name": "TheChampionGG vs BBV",
+   "scheduled_at": "2026-12-11T14:00:00Z",
+   "modified_at": "2026-12-11T21:20:49Z",
+   "tournament_id": 22634,
+   "game_advantage": null,
+   "original_scheduled_at": "2026-12-11T14:00:00Z",
+   "detailed_stats": false
+  }
+ },
+ "/csgo/games/242388/rounds": {
+  "status": 403,
+  "body": "{\"error\":\"Access Denied\",\"message\":\"You are not authorized to access this page.\"}"
+ },
+ "/csgo/matches/running?per_page=5": {
+  "status": 200,
+  "body": [
+   {
+    "modified_at": "2026-12-13T10:19:53Z",
+    "number_of_games": 3,
+    "serie_id": 11280,
+    "rescheduled": true,
+    "end_at": null,
+    "tournament": {
+     "id": 22636,
+     "name": "Group C",
+     "type": "online",
+     "country": null,
+     "begin_at": "2026-12-13T09:00:00Z",
+     "detailed_stats": false,
+     "end_at": "2026-12-20T12:00:00Z",
+     "winner_id": null,
+     "winner_type": "Team",
+     "slug": "cs-go-united21-60-2026-group-c",
+     "region": "EEU",
+     "serie_id": 11280,
+     "modified_at": "2026-12-13T09:13:00Z",
+     "league_id": 5078,
+     "prizepool": null,
+     "tier": "d",
+     "has_bracket": true,
+     "live_supported": false
+    },
+    "tournament_id": 22636,
+    "league": {
+     "id": 5078,
+     "name": "United21",
+     "url": null,
+     "slug": "cs-go-united21",
+     "modified_at": "2023-12-22T16:36:10Z",
+     "image_url": "https://cdn-api.pandascore.co/images/league/image/5078/800px-united21_allmode-png"
+    },
+    "opponents": [
+     {
+      "type": "Team",
+      "opponent": {
+       "id": 139739,
+       "name": "VOIT",
+       "location": "",
+       "slug": "voit",
+       "modified_at": "2026-12-13T09:13:00Z",
+       "acronym": null,
+       "image_url": null,
+       "dark_mode_image_url": null
+      }
+     },
+     {
+      "type": "Team",
+      "opponent": {
+       "id": 139249,
+       "name": "WIMOK",
+       "location": "",
+       "slug": "wimok",
+       "modified_at": "2026-12-13T09:12:59Z",
+       "acronym": null,
+       "image_url": null,
+       "dark_mode_image_url": null
+      }
+     }
+    ],
+    "winner": null,
+    "begin_at": "2026-12-13T09:09:06Z",
+    "draw": false,
+    "original_scheduled_at": "2026-12-13T11:30:00Z",
+    "status": "running",
+    "winner_type": "Team",
+    "videogame_version": null,
+    "forfeit": false,
+    "slug": "voit-vs-wimok-2026-12-13",
+    "scheduled_at": "2026-12-13T09:00:00Z",
+    "match_type": "best_of",
+    "game_advantage": null,
+    "results": [
+     {
+      "team_id": 139739,
+      "score": 0
+     },
+     {
+      "team_id": 139249,
+      "score": 1
+     }
+    ],
+    "league_id": 5078,
+    "winner_id": null,
+    "id": 1868371,
+    "name": "VOIT vs WIMOK",
+    "streams_list": [
+     {
+      "main": true,
+      "language": "en",
+      "embed_url": "https://player.kick.com/united21_en",
+      "official": true,
+      "raw_url": "https://kick.com/united21_en"
+     }
+    ],
+    "games": [
+     {
+      "complete": true,
+      "id": 242397,
+      "position": 1,
+      "status": "finished",
+      "length": 3345,
+      "finished": true,
+      "match_id": 1868371,
+      "begin_at": "2026-12-13T09:09:06Z",
+      "detailed_stats": false,
+      "end_at": "2026-12-13T10:04:51Z",
+      "forfeit": false,
+      "winner_type": "Team",
+      "winner": {
+       "id": 139249,
+       "type": "Team"
+      }
+     },
+     {
+      "complete": false,
+      "id": 242398,
+      "position": 2,
+      "status": "running",
+      "length": null,
+      "finished": false,
+      "match_id": 1868371,
+      "begin_at": "2026-12-13T10:19:53Z",
+      "detailed_stats": false,
+      "end_at": null,
+      "forfeit": false,
+      "winner_type": "Team",
+      "winner": {
+       "id": null,
+       "type": "Team"
+      }
+     },
+     {
+      "complete": false,
+      "id": 242399,
+      "position": 3,
+      "status": "not_started",
+      "length": null,
+      "finished": false,
+      "match_id": 1868371,
+      "begin_at": null,
+      "detailed_stats": false,
+      "end_at": null,
+      "forfeit": false,
+      "winner_type": "Team",
+      "winner": {
+       "id": null,
+       "type": "Team"
+      }
+     }
+    ],
+    "videogame": {
+     "id": 3,
+     "name": "Counter-Strike",
+     "slug": "cs-go"
+    },
+    "live": {
+     "supported": false,
+     "url": null,
+     "opens_at": null
+    },
+    "serie": {
+     "id": 11280,
+     "name": "",
+     "year": 2026,
+     "begin_at": "2026-12-11T14:00:00Z",
+     "end_at": "2026-12-26T22:00:00Z",
+     "winner_id": null,
+     "winner_type": "Team",
+     "slug": "cs-go-united21-60-2026",
+     "modified_at": "2026-12-11T20:29:58Z",
+     "league_id": 5078,
+     "season": "60",
+     "full_name": "Season 60 2026"
+    },
+    "detailed_stats": false,
+    "videogame_title": {
+     "id": 13,
+     "name": "Counter-Strike 2",
+     "slug": "cs-2",
+     "videogame_id": 3
+    }
+   }
+  ]
+ },
+ "/csgo/maps?per_page=3": {
+  "status": 200,
+  "body": [
+   {
+    "id": 31,
+    "name": "Ancient",
+    "slug": "ancient",
+    "image_url": "https://cdn-api.pandascore.co/images/csgo/map/image/31/600px-ancient-asite-png"
+   },
+   {
+    "id": 30,
+    "name": "Anubis",
+    "slug": "anubis",
+    "image_url": "https://cdn-api.pandascore.co/images/csgo/map/image/30/600px-cs2-anubis-water-png"
+   },
+   {
+    "id": 29,
+    "name": "Aztec",
+    "slug": "aztec",
+    "image_url": "https://cdn-api.pandascore.co/images/csgo/map/image/29/Csgo-de-aztec.png"
+   }
+  ]
+ }
+}
