@@ -15,6 +15,7 @@ import cs2_results_bot as core
 
 BASE = Path(__file__).resolve().parent
 STATE = BASE / "top20_state.json"
+BIOS = BASE / "top20_bios.json"
 RSS_URL = "https://www.hltv.org/rss/news"
 UA = "Mozilla/5.0 (compatible; AlashCS2Bot/1.0; +https://t.me/alash_news)"
 
@@ -85,14 +86,21 @@ def who(e):
     return html.escape(e["name"]) + (f" ({html.escape(e['team'])})" if e.get("team") else "")
 
 
+def bio_for(name):
+    try:
+        bios = json.loads(BIOS.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    return bios.get(name.lower())
+
+
 def entry_post(rank, e, year):
-    return "\n".join([
-        f"🏆 <b>HLTV Top 20 — {year}</b>",
-        "",
-        f"<b>#{rank}</b> — {who(e)}",
-        "",
-        f'Дереккөз: <a href="{html.escape(e["link"])}">HLTV</a>',
-    ])
+    lines = [f"🏆 <b>HLTV Top 20 — {year}</b>", "", f"<b>#{rank}</b> — {who(e)}"]
+    bio = bio_for(e["name"])
+    if bio:
+        lines += ["", html.escape(bio)]
+    lines += ["", f'Дереккөз: <a href="{html.escape(e["link"])}">HLTV</a>']
+    return "\n".join(lines)
 
 
 def list_post(entries, year):
