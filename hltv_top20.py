@@ -113,6 +113,36 @@ def list_post(entries, year):
     return "\n".join(lines)
 
 
+def send_photo(png, caption):
+    """multipart/form-data арқылы sendPhoto."""
+    import uuid
+    b = uuid.uuid4().hex
+    parts = []
+    for k, v in (("chat_id", core.need("TELEGRAM_CHANNEL_ID")), ("caption", caption), ("parse_mode", "HTML")):
+        parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    parts.append(f'--{b}\r\nContent-Disposition: form-data; name="photo"; filename="top20.png"\r\n'
+                 f'Content-Type: image/png\r\n\r\n'.encode() + png + b"\r\n")
+    parts.append(f"--{b}--\r\n".encode())
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{core.need('TELEGRAM_BOT_TOKEN')}/sendPhoto",
+        data=b"".join(parts), headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        res = json.loads(r.read())
+    if not res.get("ok"):
+        raise RuntimeError(f"Telegram sendPhoto: {res}")
+
+
+def send_entry(rank, e, year, post):
+    try:
+        import poster
+        png = poster.make_poster(rank, e["name"], e.get("team"), bio_for(e["name"]), year)
+        send_photo(png, post)
+    except Exception as err:
+        print("Постер жіберілмеді, мәтін жіберемін:", err)
+        tg("sendMessage", {"chat_id": core.need("TELEGRAM_CHANNEL_ID"), "text": post,
+                           "parse_mode": "HTML", "disable_web_page_preview": True})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -152,8 +182,7 @@ def main():
         if args.dry_run:
             print(post, "\n---")
         else:
-            tg("sendMessage", {"chat_id": core.need("TELEGRAM_CHANNEL_ID"), "text": post,
-                               "parse_mode": "HTML", "disable_web_page_preview": True})
+            send_entry(rank, e, year, post)
         st["entries"][str(rank)] = e
         st["seen"].append(guid)
 

@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - run: pip install pillow
       - name: Run Top 20 watcher
         env:
           PANDASCORE_TOKEN: ${{ secrets.PANDASCORE_TOKEN }}
