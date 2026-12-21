@@ -133,6 +133,14 @@ def send_photo(png, caption):
 
 
 def send_entry(rank, e, year, post):
+    # TOP20_MODE=preview (әдепкі): мәтін + HLTV мақаласының үлкен превьюі (HLTV-дің өз суреті).
+    # TOP20_MODE=poster: біздің постер (poster.py).
+    if os.environ.get("TOP20_MODE", "preview") != "poster":
+        tg("sendMessage", {"chat_id": core.need("TELEGRAM_CHANNEL_ID"), "text": post,
+                           "parse_mode": "HTML",
+                           "link_preview_options": {"url": e["link"], "prefer_large_media": True,
+                                                    "show_above_text": False}})
+        return
     try:
         import poster
         png = poster.make_poster(rank, e["name"], e.get("team"), bio_for(e["name"]), year)

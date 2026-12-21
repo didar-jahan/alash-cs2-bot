@@ -22,6 +22,7 @@ jobs:
           PANDASCORE_TOKEN: ${{ secrets.PANDASCORE_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          TOP20_MODE: preview   # preview = HLTV превьюі, poster = біздің постер
         run: python hltv_top20.py
       - name: Save state
         run: |
