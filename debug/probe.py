@@ -1,24 +1,23 @@
-import json, os, urllib.request, urllib.error
-T = os.environ["PANDASCORE_TOKEN"]
-def get(path):
-    req = urllib.request.Request("https://api.pandascore.co" + path, headers={"Authorization": f"Bearer {T}"})
+import urllib.request, json, os, re
+out = {}
+for url in ["https://www.hltv.org/rss/news"]:
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; AlashCS2Bot/1.0; +https://t.me/alash_news)"})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status, json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        return e.code, e.read().decode()[:300]
-out = {}
-st, ms = get("/csgo/matches/past?per_page=100&sort=-begin_at")
-s = [m for m in ms if ((m.get("tournament") or {}).get("tier")) == "s"] if st == 200 else []
-m = s[0] if s else ms[0]
-out["match_keys"] = sorted(m.keys())
-out["match_sample"] = {k: m.get(k) for k in ["id","name","games","results","winner_id","number_of_games","detailed_stats","live","streams_list"]}
-mid = m["id"]
-gid = (m.get("games") or [{}])[0].get("id")
-for p in [f"/csgo/matches/{mid}", f"/csgo/games/{gid}", f"/csgo/matches/{mid}/players/stats",
-          f"/csgo/matches/{mid}/teams/stats", f"/matches/{mid}", f"/csgo/games/{gid}/rounds",
-          "/csgo/matches/running?per_page=5", "/csgo/maps?per_page=3"]:
-    st2, body = get(p)
-    out[p] = {"status": st2, "body": body if st2 != 200 else (body if len(json.dumps(body)) < 4000 else json.dumps(body)[:4000])}
+            body = r.read().decode("utf-8", "replace")
+            out[url] = {"status": r.status, "titles": re.findall(r"<title>(.*?)</title>", body)[:30],
+                        "sample_item": body[body.find("<item>"):body.find("</item>")+7][:1500]}
+    except Exception as e:
+        out[url] = {"error": str(e)[:300]}
+# PandaScore player search
+T = os.environ["PANDASCORE_TOKEN"]
+for q in ["b1t", "ZywOo"]:
+    req = urllib.request.Request(f"https://api.pandascore.co/csgo/players?search[name]={q}&per_page=3", headers={"Authorization": f"Bearer {T}"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            d = json.loads(r.read())
+            out["player_"+q] = [{"name": p.get("name"), "team": (p.get("current_team") or {}).get("name"), "acr": (p.get("current_team") or {}).get("acronym")} for p in d]
+    except Exception as e:
+        out["player_"+q] = str(e)[:200]
 os.makedirs("debug", exist_ok=True)
-json.dump(out, open("debug/probe_out.json", "w"), ensure_ascii=False, indent=1, default=str)
+json.dump(out, open("debug/probe_out.json", "w"), ensure_ascii=False, indent=1)
