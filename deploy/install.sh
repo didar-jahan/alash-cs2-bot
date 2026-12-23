@@ -99,6 +99,7 @@ Type=oneshot
 User=cs2bot
 WorkingDirectory=/opt/cs2bot
 EnvironmentFile=/etc/cs2bot.env
+EnvironmentFile=-/etc/cs2bot-news.env
 ExecStart=/usr/bin/python3 -B $cmd
 TimeoutStartSec=300
 ProtectSystem=strict

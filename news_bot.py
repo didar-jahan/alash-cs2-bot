@@ -241,6 +241,18 @@ def check_news(st):
 def on_button(st, q):
     if q["from"]["id"] != owner():
         return
+    if (q.get("data") or "").startswith("t:"):
+        import hltv_top20
+        try:
+            reply = hltv_top20.on_button(q["data"])
+        except Exception as e:
+            reply = "Қате шықты"
+            say(f"⚠️ Top 20: {e!r}"[:500])
+        try:
+            tg("answerCallbackQuery", callback_query_id=q["id"], text=reply)
+        except (TgRejected, OSError):
+            pass
+        return
     act, _, i = (q.get("data") or "").partition(":")
     d = st["drafts"].get(i)
     reply = "Бұл черновик жабылған"
@@ -290,6 +302,15 @@ def on_message(st, m):
         return
     text = (m.get("text") or "").strip()
     target = (m.get("reply_to_message") or {}).get("message_id")
+    doc = m.get("document") or {}
+    if m.get("photo") or (doc.get("mime_type") or "").startswith("image/"):
+        if not m.get("photo"):
+            say("Суретті файл емес, кәдімгі сурет (Photo) ретінде жіберіңіз.")
+            return
+        import hltv_top20
+        res = hltv_top20.on_photo(target, m["photo"][-1]["file_id"]) if target else None
+        say(res or "Суретті Top 20 черновигіне жауап (reply) етіп жіберіңіз.")
+        return
     if target and text:
         for i, d in st["drafts"].items():
             if d["msg"] == target:

@@ -7,7 +7,8 @@ HLTV RSS-тен «Top 20 players of YYYY: NAME (N)» мақалаларын та
 Іске қосу:  python hltv_top20.py            (қалыпты)
             python hltv_top20.py --dry-run  (жарияламай, тек экранға)
 """
-import argparse, html, json, os, re, sys, urllib.parse, urllib.request
+import argparse, html, json, os, re, sys, time, urllib.parse, urllib.request
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -124,42 +125,166 @@ def list_post(entries, year):
     return "\n".join(lines)
 
 
-def send_photo(png, caption):
-    """multipart/form-data арқылы sendPhoto."""
-    import uuid
-    b = uuid.uuid4().hex
-    parts = []
-    for k, v in (("chat_id", core.need("TELEGRAM_CHANNEL_ID")), ("caption", caption), ("parse_mode", "HTML")):
-        parts.append(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
-    parts.append(f'--{b}\r\nContent-Disposition: form-data; name="photo"; filename="top20.png"\r\n'
-                 f'Content-Type: image/png\r\n\r\n'.encode() + png + b"\r\n")
-    parts.append(f"--{b}--\r\n".encode())
-    req = urllib.request.Request(
-        f"https://api.telegram.org/bot{core.need('TELEGRAM_BOT_TOKEN')}/sendPhoto",
-        data=b"".join(parts), headers={"Content-Type": f"multipart/form-data; boundary={b}"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        res = json.loads(r.read())
-    if not res.get("ok"):
-        raise RuntimeError(f"Telegram sendPhoto: {res}")
+FALLBACK_MIN = 90      # иесі ештеңе баспаса, осынша минуттан кейін превьюмен шығады
+DRAFT_NOTE = ("<i>Суретпен шығару үшін қолдануға рұқсаты бар суретті осы хабарламаға жауап (reply) етіп "
+              f"сурет ретінде жіберіңіз. {FALLBACK_MIN} минуттан кейін өзі HLTV превьюімен шығады.</i>")
 
 
-def send_entry(rank, e, year, post):
-    # TOP20_MODE=preview (әдепкі): мәтін + HLTV мақаласының үлкен превьюі (HLTV-дің өз суреті).
-    # TOP20_MODE=poster: біздің постер (poster.py).
-    if os.environ.get("TOP20_MODE", "preview") != "poster":
-        tg("sendMessage", {"chat_id": core.need("TELEGRAM_CHANNEL_ID"), "text": post,
-                           "parse_mode": "HTML",
-                           "link_preview_options": {"url": e["link"], "prefer_large_media": True,
-                                                    "show_above_text": False}})
-        return
+class Rejected(Exception):
+    """Telegram сұрауды анық қабылдамады: ештеңе жарияланған жоқ."""
+
+
+def tg_call(method, payload, timeout=30):
+    """Қайталамайды: желі үзілсе, ерекшелік жоғары шығады (пост шықты ма, белгісіз)."""
+    import urllib.error
+    req = urllib.request.Request(f"https://api.telegram.org/bot{core.need('TELEGRAM_BOT_TOKEN')}/{method}",
+                                 data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"})
     try:
-        import poster
-        png = poster.make_poster(rank, e["name"], e.get("team"), bio_for(e["name"]), year)
-        send_photo(png, post)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            res = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise Rejected(f"{method}: HTTP {e.code} {e.read()[:200].decode('utf-8', 'replace')}") from None
+    if not res.get("ok"):
+        raise Rejected(f"{method}: {res}")
+    return res["result"]
+
+
+@contextmanager
+def locked():
+    """Таймер мен жаңалық боты бір күйді бір уақытта өзгертпеуі үшін."""
+    import fcntl
+    with open(core.STATE_DIR / "top20.lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def load_state(year=None):
+    st = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+    if year and st.get("year") != year:
+        st = {"year": year, "entries": {}, "seen": [], "list_msg_id": None}
+    return st
+
+
+def save_state(st):
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(STATE)
+
+
+def update_list(st):
+    shown = {k: v for k, v in st["entries"].items() if v.get("status", "published") != "draft"}
+    if not shown:
+        return
+    chat, lp = core.need("TELEGRAM_CHANNEL_ID"), list_post(shown, st["year"])
+    try:
+        if st.get("list_msg_id"):
+            tg_call("editMessageText", {"chat_id": chat, "message_id": st["list_msg_id"], "text": lp,
+                                        "parse_mode": "HTML", "link_preview_options": {"is_disabled": True}})
+        else:
+            msg = tg_call("sendMessage", {"chat_id": chat, "text": lp, "parse_mode": "HTML",
+                                          "link_preview_options": {"is_disabled": True}})
+            st["list_msg_id"] = msg["message_id"]
+            save_state(st)
+            tg_call("pinChatMessage", {"chat_id": chat, "message_id": msg["message_id"], "disable_notification": True})
+    except Rejected as err:
+        if "not modified" not in str(err):
+            print("Тізім жаңармады:", err)
     except Exception as err:
-        print("Постер жіберілмеді, мәтін жіберемін:", err)
-        tg("sendMessage", {"chat_id": core.need("TELEGRAM_CHANNEL_ID"), "text": post,
-                           "parse_mode": "HTML", "disable_web_page_preview": True})
+        print("Тізім жаңармады:", repr(err))
+
+
+def publish(st, rank, photo=None):
+    """Арнаға шығарады (құлып ұсталып тұруы керек). 'ok' не 'unknown'; Rejected болса, ештеңе шықпаған."""
+    e = st["entries"][str(rank)]
+    post = entry_post(rank, e, st["year"])
+    if photo and len(re.sub(r"<[^>]+>", "", post)) > 1000:
+        raise Rejected("Мәтін сурет жазбасына сыймайды (1024 таңба)")
+    prev, e["status"] = e.get("status"), "published"
+    save_state(st)                                   # алдымен белгілейміз: пост екі рет шықпауы үшін
+    chat = core.need("TELEGRAM_CHANNEL_ID")
+    try:
+        if photo:
+            tg_call("sendPhoto", {"chat_id": chat, "photo": photo, "caption": post, "parse_mode": "HTML"}, 60)
+        else:
+            tg_call("sendMessage", {"chat_id": chat, "text": post, "parse_mode": "HTML",
+                                    "link_preview_options": {"url": e["link"], "prefer_large_media": True,
+                                                             "show_above_text": True}})
+    except Rejected:
+        e["status"] = prev
+        save_state(st)
+        raise
+    except Exception as err:
+        print("Байланыс үзілді, пост шықты ма белгісіз:", repr(err))
+        return "unknown"
+    update_list(st)
+    return "ok"
+
+
+def draft_keyboard(rank):
+    return {"inline_keyboard": [[{"text": "✅ Превьюмен жариялау", "callback_data": f"t:p:{rank}"}],
+                                [{"text": "❌ Жарияламау", "callback_data": f"t:x:{rank}"}]]}
+
+
+def send_draft(st, rank, owner):
+    e = st["entries"][str(rank)]
+    msg = tg_call("sendMessage", {"chat_id": owner, "text": entry_post(rank, e, st["year"]) + "\n\n" + DRAFT_NOTE,
+                                  "parse_mode": "HTML", "link_preview_options": {"is_disabled": True},
+                                  "reply_markup": draft_keyboard(rank)})
+    e.update(status="draft", draft_msg=msg["message_id"], created=time.time())
+    save_state(st)
+
+
+def close_draft(st, rank, note):
+    e = st["entries"][str(rank)]
+    try:
+        tg_call("editMessageText", {"chat_id": int(os.environ["OWNER_ID"]), "message_id": e["draft_msg"],
+                                    "text": entry_post(rank, e, st["year"]) + "\n\n" + note, "parse_mode": "HTML",
+                                    "link_preview_options": {"is_disabled": True}, "reply_markup": {"inline_keyboard": []}})
+    except Exception as err:
+        print("Черновик жабылмады:", repr(err))
+
+
+def result_note(res, how):
+    return f"✅ {how} жарияланды" if res == "ok" else "⚠️ Байланыс үзілді. Арнаны тексеріңіз: пост шыққан болуы мүмкін"
+
+
+def on_button(data):
+    """Жаңалық боты шақырады: data = 't:p:20' не 't:x:20'. Иесіне қайтаратын қысқа жауап."""
+    _, act, rank = data.split(":")
+    with locked():
+        st = load_state()
+        e = (st.get("entries") or {}).get(rank)
+        if not e or e.get("status") != "draft":
+            return "Бұл черновик жабылған"
+        if act == "x":
+            e["status"] = "skipped"
+            save_state(st)
+            update_list(st)
+            close_draft(st, rank, "❌ Жеке пост шықпады, тізімге қосылды")
+            return "Жарияланбады"
+        try:
+            res = publish(st, rank)
+        except Rejected as err:
+            return f"Telegram қабылдамады: {err}"[:190]
+        close_draft(st, rank, result_note(res, "Превьюмен"))
+        return "Жарияланды"
+
+
+def on_photo(reply_to, file_id):
+    """Иесі черновикке сурет жіберді. Top 20 черновигі болмаса, None."""
+    with locked():
+        st = load_state()
+        for rank, e in (st.get("entries") or {}).items():
+            if e.get("draft_msg") == reply_to:
+                if e.get("status") != "draft":
+                    return "Бұл черновик жабылған, пост бұрын шыққан."
+                try:
+                    res = publish(st, rank, photo=file_id)
+                except Rejected as err:
+                    return f"⚠️ Telegram қабылдамады, черновик орнында: {err}"[:500]
+                close_draft(st, rank, result_note(res, "Суретпен"))
+                return "✅ Суретпен жарияланды" if res == "ok" else result_note(res, "")
+    return None
 
 
 def main():
@@ -170,63 +295,53 @@ def main():
     core.load_env(core.ENV_FILE)
     year = season_year()
 
-    st = json.loads(STATE.read_text()) if STATE.exists() else {}
-    if st.get("year") != year:
-        st = {"year": year, "entries": {}, "seen": [], "list_msg_id": None}
-
     if args.rss_file:
-        body = Path(args.rss_file).read_text()
-        items = [{"title": t, "link": l, "guid": g} for t, l, g in json.loads(body)]
+        items = [{"title": t, "link": l, "guid": g} for t, l, g in json.loads(Path(args.rss_file).read_text())]
     else:
         items = fetch_rss()
 
-    new = []
-    for it in items:
-        if it["guid"] in st["seen"]:
-            continue
-        p = parse_title(it["title"], year)
-        if p:
-            rank, name = p
-            if str(rank) not in st["entries"]:
-                new.append((rank, {"name": name, "team": None, "link": it["link"]}, it["guid"]))
-    new.sort(key=lambda x: -x[0])
+    with locked():
+        st = load_state(year)
+        new = []
+        for it in items:
+            if it["guid"] in st["seen"]:
+                continue
+            p = parse_title(it["title"], year)
+            if p and str(p[0]) not in st["entries"]:
+                new.append((p[0], {"name": p[1], "team": None, "link": it["link"]}, it["guid"]))
+        new.sort(key=lambda x: -x[0])
 
-    if not new:
-        print("Жаңа Top 20 жазбасы жоқ.")
-        return
-
-    for rank, e, guid in new:
-        e["team"] = team_for(e["name"])
-        post = entry_post(rank, e, year)
         if args.dry_run:
-            print(post, "\n---")
-        else:
-            send_entry(rank, e, year, post)
-        st["entries"][str(rank)] = e
-        st["seen"].append(guid)
+            for rank, e, _ in new:
+                e["team"] = team_for(e["name"])
+                st["entries"][str(rank)] = e
+                print(entry_post(rank, e, year), "\n---")
+            print(list_post(st["entries"], year) if new else "Жаңа Top 20 жазбасы жоқ.")
+            return
 
-    lp = list_post(st["entries"], year)
-    if args.dry_run:
-        print(lp)
-        return
-    chat = core.need("TELEGRAM_CHANNEL_ID")
-    if st.get("list_msg_id"):
-        try:
-            tg("editMessageText", {"chat_id": chat, "message_id": st["list_msg_id"], "text": lp,
-                                   "parse_mode": "HTML", "disable_web_page_preview": True})
-        except RuntimeError as err:
-            if "not modified" not in str(err):
-                raise
-    else:
-        msg = tg("sendMessage", {"chat_id": chat, "text": lp, "parse_mode": "HTML",
-                                 "disable_web_page_preview": True})
-        st["list_msg_id"] = msg["message_id"]
-        try:
-            tg("pinChatMessage", {"chat_id": chat, "message_id": msg["message_id"], "disable_notification": True})
-        except RuntimeError as err:
-            print("Бекіту сәтсіз:", err)
-    STATE.write_text(json.dumps(st, ensure_ascii=False, indent=1))
-    print(f"Жарияланды: {len(new)} жазба")
+        owner = os.environ.get("OWNER_ID")
+        for rank, e, guid in new:
+            e["team"] = team_for(e["name"])
+            st["entries"][str(rank)] = e
+            st["seen"].append(guid)
+            save_state(st)
+            if owner:
+                try:
+                    send_draft(st, rank, int(owner))
+                    print(f"#{rank} черновигі иесіне жіберілді")
+                    continue
+                except Exception as err:
+                    print("Черновик жіберілмеді, бірден жариялаймын:", repr(err))
+            print(f"#{rank}:", publish(st, rank))
+
+        now = time.time()
+        for rank, e in list(st["entries"].items()):
+            if e.get("status") == "draft" and now - e.get("created", now) >= FALLBACK_MIN * 60:
+                res = publish(st, rank)
+                close_draft(st, rank, "⏱ Уақыт өтті. " + result_note(res, "Превьюмен"))
+                print(f"#{rank} уақыт өтіп, превьюмен:", res)
+        if not new:
+            print("Жаңа Top 20 жазбасы жоқ.")
 
 
 if __name__ == "__main__":
