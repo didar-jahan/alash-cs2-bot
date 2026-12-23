@@ -17,7 +17,13 @@ c=$(code -A "$UA" https://www.hltv.org/rss/news)
 
 echo "== 2/4 Бағдарламалар =="
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq && apt-get install -y -qq git curl python3 python3-pil tzdata ca-certificates >/dev/null
+PK="git curl python3 python3-pil tzdata ca-certificates"
+if dpkg -s $PK >/dev/null 2>&1; then echo "✅ Бәрі бұрын орнатылған"
+else
+  echo "Ubuntu өз жаңартуын орнатып жатса, аяқталғанын күтеді (10 минутқа дейін)..."
+  for i in $(seq 1 60); do apt-get update -qq 2>/dev/null && break; sleep 10; done
+  apt-get -o DPkg::Lock::Timeout=600 install -y -qq $PK >/dev/null
+fi
 id cs2bot >/dev/null 2>&1 || useradd --system --home-dir /var/lib/cs2bot --shell /usr/sbin/nologin cs2bot
 install -d -o cs2bot -g cs2bot -m 750 /var/lib/cs2bot
 if [ -d /opt/cs2bot/.git ]; then git -C /opt/cs2bot pull -q --ff-only; else git clone -q --depth 1 "$REPO" /opt/cs2bot; fi
