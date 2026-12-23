@@ -159,7 +159,7 @@ def keyboard(i):
 
 
 def opts(d):
-    return dict(parse_mode="HTML", link_preview_options={"url": d["link"], "prefer_large_media": True})
+    return dict(parse_mode="HTML", link_preview_options={"url": d["link"], "prefer_large_media": True, "show_above_text": True})
 
 
 def show(d, note=None, i=None):

@@ -127,3 +127,31 @@ def today_card(date, event, matches):
     if len(matches) > MAX_ROWS:
         d.text((W - M, H - 74), f"тағы {len(matches) - MAX_ROWS} матч", font=font(32, "SemiBold"), fill=WHITE, anchor="rm")
     return png(img)
+
+
+def news_card(headline, tag="CS2 жаңалықтары"):
+    """Жаңалық карточкасы: тек біздің тақырып пен бренд, 1080x1080."""
+    global H
+    old, H = H, 1080
+    try:
+        img, d = base()
+    finally:
+        H = old
+    size = 118
+    while True:                                     # сөзбен тасымалдап, 5 жолға сыйғызады
+        f, lines = font(size, "Black"), [""]
+        for w in headline.split():
+            t = (lines[-1] + " " + w).strip()
+            if d.textlength(t, font=f) <= W - 2 * M:
+                lines[-1] = t
+            else:
+                lines.append(w)
+        if (len(lines) <= 5 and all(d.textlength(x, font=f) <= W - 2 * M for x in lines)) or size <= 48:
+            break
+        size -= 4
+    step = int(size * 1.14)
+    y = 910 - step * len(lines)
+    d.text((M, y - 46), tag, font=font(34, "SemiBold"), fill=GREY, anchor="lm")
+    for i, x in enumerate(lines):
+        d.text((M, y + i * step + step // 2), x, font=f, fill=WHITE, anchor="lm")
+    return png(img)
