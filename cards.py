@@ -55,7 +55,9 @@ def put_logo(img, im, x, cy, size, dim=False):
     dark = ImageStat.Stat(im.convert("L"), a.point(lambda v: 255 if v > 40 else 0)).mean[0] < 75
     y = cy - size // 2
     if dark:
-        ImageDraw.Draw(img).rounded_rectangle((x, y, x + size, y + size), size // 6, fill=(150, 152, 156) if dim else WHITE)
+        mask = Image.new("L", (size * 4, size * 4), 0)      # 4x салып кішірейту: бұрыштары тегіс шығады
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, size * 4 - 1, size * 4 - 1), size * 4 // 6, fill=255)
+        img.paste((150, 152, 156) if dim else WHITE, (x, y), mask.resize((size, size), Image.LANCZOS))
     box = int(size * .8) if dark else size
     k = min(box / im.width, box / im.height)
     im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)

@@ -228,6 +228,12 @@ def result_png(m: dict) -> bytes:
                              m.get("number_of_games"), cards.fetch_logo(a.get("image_url")), cards.fetch_logo(b.get("image_url")))
 
 
+def short_name(o: dict) -> str:
+    """Кесте карточкасына: ұзақ атаудың орнына қысқартуы (Natus Vincere -> NAVI)."""
+    n = o.get("name") or "TBD"
+    return o["acronym"] if len(n) > 10 and o.get("acronym") else n
+
+
 def today_png(matches: list, now_local: datetime) -> bytes:
     import cards
     rows, logos = [], {}
@@ -240,7 +246,7 @@ def today_png(matches: list, now_local: datetime) -> bytes:
                 if u and u not in logos:
                     logos[u] = cards.fetch_logo(u)
         rows.append((parse_time(m["begin_at"]).astimezone(LOCAL_TZ).strftime("%H:%M"),
-                     *(o.get("name") or "TBD" for o in ops), m.get("number_of_games"),
+                     *(short_name(o) for o in ops), m.get("number_of_games"),
                      *(logos.get(o.get("image_url")) for o in ops)))
     events = {event_of(m) for m in matches}
     return cards.today_card(f"{now_local.day} {KZ_MONTHS[now_local.month - 1]}",
