@@ -155,3 +155,40 @@ def news_card(headline, tag="CS2 жаңалықтары"):
     for i, x in enumerate(lines):
         d.text((M, y + i * step + step // 2), x, font=f, fill=WHITE, anchor="lm")
     return png(img)
+
+
+def top20_card(rank, name, team, rating, stats, honours, year=2026, photo=None, credit=""):
+    """HLTV Top 20 ойыншысы, өз дизайнымыз. stats: [(атауы, мәні)] 4-ке дейін; honours: [(атауы, мәтіні)] 2-ге дейін."""
+    img, d = base()
+    if photo:                                       # фонсыз RGBA; бөлгіш сызықтан жоғары, оң жақта
+        ph = photo.convert("RGBA")
+        ph = ph.crop(ph.getchannel("A").getbbox() or (0, 0, *ph.size))
+        k = min(570 / ph.height, 470 / ph.width)
+        ph = ph.resize((round(ph.width * k), round(ph.height * k)), Image.LANCZOS)
+        img.paste(ph, (W - M - ph.width, 730 - ph.height), ph)
+    d.text((W - M, 106), f"HLTV Top 20, {year}", font=font(32, "SemiBold"), fill=GREY, anchor="rm")
+    d.text((M - 8, 335), f"#{rank}", font=font(200 if photo else 270, "Black"), fill=WHITE, anchor="lm")
+    t, f = fit(d, name, "Black", 440 if photo else W - 2 * M, 130, 44)
+    d.text((M, 560), t, font=f, fill=WHITE, anchor="lm")
+    d.text((M, 660), team, font=font(46, "SemiBold"), fill=GREY, anchor="lm")
+    if photo:
+        stats = [("Рейтинг", rating)] + list(stats[:3])
+    else:
+        d.text((W - M, 300), rating, font=font(120, "Black"), fill=WHITE, anchor="rm")
+        d.text((W - M, 390), "жылдық рейтинг", font=font(32, "SemiBold"), fill=GREY, anchor="rm")
+    d.line((M, 730, W - M, 730), fill=LINE, width=3)
+    col = (W - 2 * M) / max(1, len(stats))
+    for i, (k, v) in enumerate(stats[:4]):
+        x = M + i * col
+        t, f = fit(d, v, "ExtraBold", col - 24, 64, 34)
+        d.text((x, 795), t, font=f, fill=WHITE, anchor="lm")
+        d.text((x, 858), k, font=font(30, "SemiBold"), fill=GREY, anchor="lm")
+    y = 920
+    for k, v in honours[:2]:
+        d.line((M, y, W - M, y), fill=LINE, width=3)
+        d.text((M, y + 48), k, font=font(30, "SemiBold"), fill=GREY, anchor="lm")
+        t, f = fit(d, v, "Bold", W - 2 * M, 44, 28)
+        d.text((M, y + 100), t, font=f, fill=WHITE, anchor="lm")
+        y += 150
+    d.text((W - M, H - 74), "Дерек: HLTV" + (f" · Фото: {credit}" if credit else ""), font=font(32, "SemiBold"), fill=GREY, anchor="rm")
+    return png(img)
