@@ -30,9 +30,20 @@ def season_year(now=None):
 
 
 def fetch_rss():
-    req = urllib.request.Request(RSS_URL, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        body = r.read().decode("utf-8", "replace")
+    import time, urllib.error
+    last = None
+    for attempt in range(4):
+        try:
+            req = urllib.request.Request(RSS_URL, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/xml"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                body = r.read().decode("utf-8", "replace")
+            break
+        except (urllib.error.URLError, TimeoutError) as e:
+            last = e
+            print(f"RSS қатесі ({attempt + 1}/4): {e}")
+            time.sleep(10 * (attempt + 1))
+    else:
+        raise RuntimeError(f"HLTV RSS ашылмады: {last}")
     items = []
     for raw in re.findall(r"<item>(.*?)</item>", body, re.S):
         def tag(t):
@@ -222,4 +233,9 @@ if __name__ == "__main__":
     try:
         main()
     except (RuntimeError, ValueError) as e:
-        sys.exit(str(e))
+        print("ҚАТЕ:", e)
+        sys.exit(1)
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        sys.exit(1)
