@@ -1,7 +1,6 @@
 name: Match results
 on:
-  schedule:
-    - cron: "*/15 * * * *"   # әр 15 минут (GitHub кешіктіруі мүмкін)
+  # Кесте өшірілген: бот VPS-те жұмыс істейді (deploy/install.sh)
   workflow_dispatch:
 permissions:
   contents: write

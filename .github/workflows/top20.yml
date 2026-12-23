@@ -1,7 +1,6 @@
 name: HLTV Top 20
 on:
-  schedule:
-    - cron: "11,41 * * * *"   # әр 30 минут (GitHub кешіктіруі мүмкін)
+  # Кесте өшірілген: бот VPS-те жұмыс істейді (deploy/install.sh)
   workflow_dispatch:
 permissions:
   contents: write

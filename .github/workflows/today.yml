@@ -1,7 +1,6 @@
 name: Today's matches
 on:
-  schedule:
-    - cron: "37 4 * * *"     # 09:37 Қызылорда уақыты (UTC+5)
+  # Кесте өшірілген: бот VPS-те жұмыс істейді (deploy/install.sh)
   workflow_dispatch:
 permissions:
   contents: write
