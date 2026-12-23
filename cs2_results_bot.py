@@ -210,6 +210,14 @@ def send_card(bot_token: str, chat_id: str, make_png, text: str) -> None:
     send_telegram(bot_token, chat_id, text)
 
 
+def to_threads(html_text, link=None):
+    try:
+        import threads
+        threads.post(html_text, link)
+    except Exception as e:
+        print("Threads:", repr(e))
+
+
 def event_of(m: dict) -> str:
     serie = m.get("serie") or {}
     return " ".join(x for x in ((m.get("league") or {}).get("name"),
@@ -330,6 +338,14 @@ def run_today(args) -> None:
           and parse_time(m.get("begin_at"))
           and now_utc - timedelta(hours=1) <= parse_time(m.get("begin_at")) <= until]
     ms.sort(key=lambda m: m.get("begin_at"))
+    if not args.dry_run:
+        try:
+            import threads
+            st = threads.load()
+            if st:
+                threads.maybe_refresh(st)
+        except Exception as e:
+            print("Threads refresh:", repr(e))
     if not ms:
         print("Бүгін tier S матчтары жоқ — пост жоқ.")
         return
@@ -338,6 +354,7 @@ def run_today(args) -> None:
         print(post)
         return
     send_card(need("TELEGRAM_BOT_TOKEN"), need("TELEGRAM_CHANNEL_ID"), lambda: today_png(ms, now_local), post)
+    to_threads(post)
     TODAY_STATE.write_text(today_str)
     print(f"Бүгінгі кесте жарияланды: {len(ms)} матч")
 
@@ -385,6 +402,7 @@ def run_maps(ps_token: str, bot_token: str, chat_id: str, dry: bool = False) -> 
             print(post, "\n---")
         else:
             send_telegram(bot_token, chat_id, post)
+            to_threads(post)
             sent += 1
         done.update(keys)
     if not dry:
@@ -445,6 +463,7 @@ def main() -> None:
         post = build_post(m)
         if post:
             send_card(bot_token, chat_id, lambda m=m: result_png(m), post)
+            to_threads(post)
             sent += 1
             time.sleep(3)
         posted.add(m["id"])

@@ -81,8 +81,13 @@ case "${1:-}" in
     ( umask 077; printf '%s\n' "ANTHROPIC_API_KEY=$K" "OWNER_ID=$O" > /etc/cs2bot-news.env )
     systemctl enable -q cs2bot-news.service; systemctl restart cs2bot-news.service
     echo "✅ Жаңалық боты іске қосылды. Черновиктер жеке чатыңызға келеді." ;;
+  threads)
+    read -rsp "Threads токені (экранда көрінбейді): " T; echo; T=${T//[[:space:]]/}
+    read -rsp "Threads App secret (білмесеңіз Enter): " AS; echo; AS=${AS//[[:space:]]/}
+    export TH_TOKEN="$T" TH_SECRET="$AS"; run threads.py --setup ;;
+  threads-off) rm -f $S/threads.json; echo "⏹ Threads ажыратылды" ;;
   news-off) systemctl disable -q --now cs2bot-news.service; echo "⏹ Жаңалық боты тоқтатылды" ;;
-  *) echo "cs2bot test | preview | start | stop | status | update | tokens | news | news-off" ;;
+  *) echo "cs2bot test | preview | start | stop | status | update | tokens | news | news-off | threads | threads-off" ;;
 esac
 CLI
 chmod 755 /usr/local/bin/cs2bot

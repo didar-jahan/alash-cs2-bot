@@ -217,6 +217,11 @@ def publish(st, rank, photo=None):
         print("Байланыс үзілді, пост шықты ма белгісіз:", repr(err))
         return "unknown"
     update_list(st)
+    try:
+        import threads
+        threads.post(post, e["link"])
+    except Exception as err:
+        print("Threads:", repr(err))
     return "ok"
 
 

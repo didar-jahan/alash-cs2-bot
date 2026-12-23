@@ -153,9 +153,12 @@ def render(d):
 
 
 def keyboard(i):
-    return {"inline_keyboard": [[{"text": "✅ Жариялау", "callback_data": f"p:{i}"},
-                                 {"text": "❌ Өткізу", "callback_data": f"s:{i}"}],
-                                [{"text": "🔄 Басқаша жаз", "callback_data": f"r:{i}"}]]}
+    import threads
+    row = [{"text": "✅ Жариялау", "callback_data": f"p:{i}"}]
+    if threads.load():
+        row.append({"text": "✅ + Threads", "callback_data": f"q:{i}"})
+    return {"inline_keyboard": [row, [{"text": "❌ Өткізу", "callback_data": f"s:{i}"},
+                                      {"text": "🔄 Басқаша жаз", "callback_data": f"r:{i}"}]]}
 
 
 def opts(d):
@@ -261,13 +264,22 @@ def on_button(st, q):
         save(st)
         show(d, "❌ Өткізілді")
         reply = "Өткізілді"
-    elif d and act == "p":
+    elif d and act in ("p", "q"):
         del st["drafts"][i]                      # алдымен жабамыз: екі рет басылса да бір-ақ пост
         save(st)
         try:
             tg("sendMessage", chat_id=core.need("TELEGRAM_CHANNEL_ID"), text=render(d), **opts(d))
-            show(d, "✅ Арнаға жарияланды")
+            show(d, "✅ Арнаға жарияланды" + (" · Threads-ке жіберілуде..." if act == "q" else ""))
             reply = "Жарияланды"
+            if act == "q":
+                try:
+                    tg("answerCallbackQuery", callback_query_id=q["id"], text=reply)
+                except (TgRejected, OSError):
+                    pass
+                import threads
+                ok = threads.post(render(d), d["link"])
+                show(d, "✅ Арнаға жарияланды · " + ("Threads ✅" if ok else "Threads ❌ (себебі жеке хабарда)"))
+                return
         except TgRejected as e:
             st["drafts"][i] = d
             save(st)
