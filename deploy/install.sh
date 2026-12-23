@@ -40,7 +40,7 @@ set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "root керек"; exit 1; }
 T="cs2bot-results.timer cs2bot-today.timer cs2bot-top20.timer"
 S=/var/lib/cs2bot
-run() { ( set -a; . /etc/cs2bot.env; set +a; cd /opt/cs2bot; runuser -u cs2bot -- python3 -B "$@" ); }
+run() { ( set -a; . /etc/cs2bot.env; if [ -f /etc/cs2bot-news.env ]; then . /etc/cs2bot-news.env; fi; set +a; cd /opt/cs2bot; runuser -u cs2bot -- python3 -B "$@" ); }
 case "${1:-}" in
   tokens)
     while :; do read -rsp "PandaScore токені: " P; echo; P=${P//[[:space:]]/}
@@ -68,7 +68,21 @@ case "${1:-}" in
   status) systemctl list-timers 'cs2bot-*' --no-pager; journalctl -u 'cs2bot-*' -n 25 --no-pager -o cat ;;
   update) git -C /opt/cs2bot pull -q --ff-only; exec bash /opt/cs2bot/deploy/install.sh ;;
   preview) run preview_cards.py ;;
-  *) echo "cs2bot test | preview | start | stop | status | update | tokens" ;;
+  news)
+    while :; do read -rsp "Claude API кілті (экранда көрінбейді): " K; echo; K=${K//[[:space:]]/}
+      r=$(printf 'x-api-key: %s\n' "$K" | curl -4 -s -m 60 -w '\n%{http_code}' -H @- -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+        -d '{"model":"claude-haiku-5-5","max_tokens":1000,"messages":[{"role":"user","content":"Reply: OK"}]}' https://api.anthropic.com/v1/messages || true)
+      [ "${r##*$'\n'}" = 200 ] && { echo "✅ Claude API жұмыс істейді"; break; }
+      echo "❌ Қабылданбады: ${r:0:300}"; echo "Қайта енгізіңіз не Ctrl+C басып шығыңыз."; done
+    systemctl stop cs2bot-news.service 2>/dev/null || true
+    C=$(shuf -i 100000-999999 -n 1)
+    echo; echo "Telegram-да @Alash_CS2_Bot ботына мына кодты жазыңыз (5 минут ішінде):  $C"
+    O=$(run news_bot.py --pair "$C"); [[ $O =~ ^[0-9]+$ ]] || { echo "❌ Байланыспады"; exit 1; }
+    ( umask 077; printf '%s\n' "ANTHROPIC_API_KEY=$K" "OWNER_ID=$O" > /etc/cs2bot-news.env )
+    systemctl enable -q cs2bot-news.service; systemctl restart cs2bot-news.service
+    echo "✅ Жаңалық боты іске қосылды. Черновиктер жеке чатыңызға келеді." ;;
+  news-off) systemctl disable -q --now cs2bot-news.service; echo "⏹ Жаңалық боты тоқтатылды" ;;
+  *) echo "cs2bot test | preview | start | stop | status | update | tokens | news | news-off" ;;
 esac
 CLI
 chmod 755 /usr/local/bin/cs2bot
@@ -100,7 +114,30 @@ U
 unit results cs2_results_bot.py "*:0/3"
 unit today "cs2_results_bot.py --today" "*-*-* 10:00:00 Asia/Qyzylorda"
 unit top20 hltv_top20.py "*-*-* 21..22:02/10:00 Asia/Qyzylorda" "*-*-* *:07:00"
+cat > /etc/systemd/system/cs2bot-news.service <<U
+[Unit]
+Description=Alash CS2 bot: HLTV news drafts
+Wants=network-online.target
+After=network-online.target
+[Service]
+User=cs2bot
+WorkingDirectory=/opt/cs2bot
+EnvironmentFile=/etc/cs2bot.env
+EnvironmentFile=/etc/cs2bot-news.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -B news_bot.py
+Restart=always
+RestartSec=20
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cs2bot
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+[Install]
+WantedBy=multi-user.target
+U
 systemctl daemon-reload
+if systemctl is-active -q cs2bot-news.service; then systemctl restart cs2bot-news.service; fi
 if [ $ASK = 1 ]; then cs2bot tokens; fi
 
 echo "== 4/4 Сынақ (арнаға ештеңе жарияланбайды) =="
