@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Alash карточкалары (1080x1350): матч нәтижесі және бүгінгі матчтар."""
+import io
+import urllib.request
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageFont, ImageStat
+
+BASE = Path(__file__).resolve().parent
+W, H, M = 1080, 1350, 72
+MAX_ROWS = 6
+BG, WHITE, GREY, LINE = (13, 14, 16), (242, 242, 242), (138, 141, 147), (58, 60, 65)
+
+
+def font(size, weight):
+    f = ImageFont.truetype(str(BASE / "assets/fonts/Montserrat.ttf"), size)
+    f.set_variation_by_name(weight)
+    return f
+
+
+def fit(d, text, weight, width, start, low=30):
+    """Мәтінді енге сыйғызады; ең кіші өлшемде де сыймаса, қысқартады."""
+    for size in range(start, low - 1, -2):
+        f = font(size, weight)
+        if d.textlength(text, font=f) <= width:
+            return text, f
+    while text and d.textlength(text + "…", font=f) > width:
+        text = text[:-1]
+    return text.rstrip() + "…", f
+
+
+def logo(height, alpha=1.0):
+    im = Image.open(BASE / "assets/alash_logo.png").convert("RGBA")
+    im = im.resize((round(im.width * height / im.height), height), Image.LANCZOS)
+    im.putalpha(im.getchannel("A").point(lambda v: int(v * alpha)))
+    return im
+
+
+def fetch_logo(url):
+    """PandaScore image_url -> RGBA. Кез келген қатеде None: карточка логотипсіз шығады."""
+    if not url:
+        return None
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "AlashCS2Bot/1.0 (+https://t.me/alash_news)"}), timeout=15) as r:
+            im = Image.open(io.BytesIO(r.read(8_000_000))).convert("RGBA")
+        return im.crop(im.getchannel("A").getbbox() or (0, 0, *im.size))
+    except Exception as e:
+        print("Логотип жүктелмеді:", e)
+        return None
+
+
+def put_logo(img, im, x, cy, size, dim=False):
+    """Логотипті size шаршысына салады; қараңғы логотиптің астына ашық төсеніш қояды."""
+    im = im.copy()
+    a = im.getchannel("A")
+    dark = ImageStat.Stat(im.convert("L"), a.point(lambda v: 255 if v > 40 else 0)).mean[0] < 75
+    y = cy - size // 2
+    if dark:
+        ImageDraw.Draw(img).rounded_rectangle((x, y, x + size, y + size), size // 6, fill=(150, 152, 156) if dim else WHITE)
+    box = int(size * .8) if dark else size
+    k = min(box / im.width, box / im.height)
+    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+    if dim:
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * .55)))
+    img.paste(im, (x + (size - im.width) // 2, cy - im.height // 2), im)
+
+
+def base():
+    img = Image.new("RGB", (W, H), BG)
+    big = logo(1180, .085)
+    img.paste(big, (W - 800, -110), big)
+    small = logo(84)
+    img.paste(small, (M, 64), small)
+    d = ImageDraw.Draw(img)
+    d.text((M + small.width + 24, 106), "ALASH NEWS", font=font(34, "ExtraBold"), fill=WHITE, anchor="lm")
+    d.text((M, H - 74), "t.me/alash_news", font=font(32, "SemiBold"), fill=GREY, anchor="lm")
+    return img, d
+
+
+def png(img):
+    b = io.BytesIO()
+    img.save(b, "PNG")
+    return b.getvalue()
+
+
+def result_card(winner, ws, loser, ls, event, stage="", bo=None, wlogo=None, llogo=None):
+    img, d = base()
+    for y, name, score, col, wt, lg in ((500, winner, ws, WHITE, "Black", wlogo), (780, loser, ls, GREY, "Bold", llogo)):
+        d.text((W - M, y), str(score), font=font(290, wt), fill=col, anchor="rm")
+        x = M
+        if lg:
+            put_logo(img, lg, M, y, 170, dim=col == GREY)
+            x += 170 + 36
+        right = W - M - d.textlength(str(score), font=font(290, wt)) - 40
+        t, f = fit(d, name, wt, right - x, 124, 40)
+        d.text((x, y), t, font=f, fill=col, anchor="lm")
+    d.line((M, 640, W - M, 640), fill=LINE, width=3)
+    d.line((M, 990, W - M, 990), fill=LINE, width=3)
+    t, f = fit(d, event, "Bold", W - 2 * M, 50)
+    d.text((M, 1056), t, font=f, fill=WHITE, anchor="lm")
+    sub = " · ".join(x for x in (stage, f"BO{bo}" if bo else "") if x)
+    t, f = fit(d, sub, "SemiBold", W - 2 * M, 40)
+    d.text((M, 1124), t, font=f, fill=GREY, anchor="lm")
+    return png(img)
+
+
+def today_card(date, event, matches):
+    """matches: [(уақыт, A, B, bo, логоA, логоB)], артығы «тағы N матч» болып шығады."""
+    img, d = base()
+    d.text((M, 285), "Бүгінгі матчтар", font=font(92, "Black"), fill=WHITE, anchor="lm")
+    t, f = fit(d, f"{date} · {event}", "SemiBold", W - 2 * M, 38)
+    d.text((M, 372), t, font=f, fill=GREY, anchor="lm")
+    top, step = 440, 128
+    for i, (tm, a, b, bo, la, lb) in enumerate(matches[:MAX_ROWS]):
+        y = top + i * step
+        d.line((M, y, W - M, y), fill=LINE, width=3)
+        mid = y + step // 2
+        d.text((M, mid), tm, font=font(50, "ExtraBold"), fill=WHITE, anchor="lm")
+        for x, name, lg in ((M + 180, a, la), (M + 510, b, lb)):
+            if lg:
+                put_logo(img, lg, x, mid, 64)
+            t, f = fit(d, name, "Bold", 220, 42, 26)
+            d.text((x + 80, mid), t, font=f, fill=WHITE, anchor="lm")
+        if bo:
+            d.text((W - M, mid), f"BO{bo}", font=font(34, "SemiBold"), fill=GREY, anchor="rm")
+    if len(matches) > MAX_ROWS:
+        d.text((W - M, H - 74), f"тағы {len(matches) - MAX_ROWS} матч", font=font(32, "SemiBold"), fill=WHITE, anchor="rm")
+    return png(img)

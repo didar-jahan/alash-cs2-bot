@@ -60,8 +60,9 @@ case "${1:-}" in
     systemctl enable -q --now $T; echo "✅ Бот іске қосылды"; systemctl list-timers 'cs2bot-*' --no-pager ;;
   stop) systemctl disable -q --now $T; echo "⏹ Бот тоқтатылды" ;;
   status) systemctl list-timers 'cs2bot-*' --no-pager; journalctl -u 'cs2bot-*' -n 25 --no-pager -o cat ;;
-  update) git -C /opt/cs2bot pull -q --ff-only; echo "✅ Жаңартылды" ;;
-  *) echo "cs2bot test | start | stop | status | update | tokens" ;;
+  update) git -C /opt/cs2bot pull -q --ff-only; exec bash /opt/cs2bot/deploy/install.sh ;;
+  preview) run preview_cards.py ;;
+  *) echo "cs2bot test | preview | start | stop | status | update | tokens" ;;
 esac
 CLI
 chmod 755 /usr/local/bin/cs2bot
@@ -99,4 +100,5 @@ if [ $ASK = 1 ]; then cs2bot tokens; fi
 echo "== 4/4 Сынақ (арнаға ештеңе жарияланбайды) =="
 cs2bot test
 echo
-echo "Орнату аяқталды. Бот әлі посттамайды. Осы экранның скриншотын Claude-қа жіберіңіз."
+if systemctl is-active -q cs2bot-results.timer; then echo "✅ Жаңартылды, бот жұмыс істеп тұр."
+else echo "Орнату аяқталды. Бот әлі посттамайды. Осы экранның скриншотын Claude-қа жіберіңіз."; fi

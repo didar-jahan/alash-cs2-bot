@@ -14,6 +14,7 @@ import argparse
 import html
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -176,6 +177,76 @@ def send_telegram(bot_token: str, chat_id: str, text: str) -> None:
         raise RuntimeError(f"Telegram қатесі: {res}")
 
 
+def send_photo(bot_token: str, chat_id: str, png: bytes, caption: str) -> None:
+    b = "alash" + os.urandom(12).hex()
+    body = b"".join(
+        f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+        for k, v in (("chat_id", chat_id), ("caption", caption), ("parse_mode", "HTML")))
+    body += (f'--{b}\r\nContent-Disposition: form-data; name="photo"; filename="card.png"\r\n'
+             "Content-Type: image/png\r\n\r\n").encode() + png + f"\r\n--{b}--\r\n".encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{bot_token}/sendPhoto", data=body,
+                                 headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        res = json.loads(r.read())
+    if not res.get("ok"):
+        raise RuntimeError(f"Telegram sendPhoto: {res}")
+
+
+def send_card(bot_token: str, chat_id: str, make_png, text: str) -> None:
+    """Карточка + мәтін. Сурет жасалмаса не Telegram оны қабылдамаса, тек мәтін жіберіледі."""
+    png = None
+    if len(re.sub(r"<[^>]+>", "", text)) <= 1000:      # caption шегі 1024
+        try:
+            png = make_png()
+        except Exception as e:
+            print("Карточка жасалмады:", repr(e))
+    if png:
+        try:
+            return send_photo(bot_token, chat_id, png, text)
+        except urllib.error.HTTPError as e:             # Telegram анық бас тартты
+            print("Сурет қабылданбады:", e.code, e.read()[:200])
+        except (urllib.error.URLError, TimeoutError) as e:
+            raise RuntimeError(f"Telegram байланысы үзілді: {e}") from None   # келесі тексеруде қайталанады
+    send_telegram(bot_token, chat_id, text)
+
+
+def event_of(m: dict) -> str:
+    serie = m.get("serie") or {}
+    return " ".join(x for x in ((m.get("league") or {}).get("name"),
+                                serie.get("full_name") or serie.get("name")) if x)
+
+
+def result_png(m: dict) -> bytes:
+    import cards
+    scores = {r.get("team_id"): r.get("score", 0) for r in (m.get("results") or [])}
+    t = [(o["opponent"], scores.get(o["opponent"]["id"], 0)) for o in m["opponents"]]
+    w = m.get("winner_id")
+    if t[1][0]["id"] == w or (w is None and t[1][1] > t[0][1]):
+        t.reverse()
+    (a, sa), (b, sb) = t
+    return cards.result_card(a["name"], sa, b["name"], sb, event_of(m), (m.get("tournament") or {}).get("name") or "",
+                             m.get("number_of_games"), cards.fetch_logo(a.get("image_url")), cards.fetch_logo(b.get("image_url")))
+
+
+def today_png(matches: list, now_local: datetime) -> bytes:
+    import cards
+    rows, logos = [], {}
+    for m in matches:
+        ops = [(o.get("opponent") or {}) for o in (m.get("opponents") or [])][:2]
+        ops += [{}] * (2 - len(ops))
+        if len(rows) < cards.MAX_ROWS:
+            for o in ops:
+                u = o.get("image_url")
+                if u and u not in logos:
+                    logos[u] = cards.fetch_logo(u)
+        rows.append((parse_time(m["begin_at"]).astimezone(LOCAL_TZ).strftime("%H:%M"),
+                     *(o.get("name") or "TBD" for o in ops), m.get("number_of_games"),
+                     *(logos.get(o.get("image_url")) for o in ops)))
+    events = {event_of(m) for m in matches}
+    return cards.today_card(f"{now_local.day} {KZ_MONTHS[now_local.month - 1]}",
+                            events.pop() if len(events) == 1 else f"{len(events)} турнир", rows)
+
+
 # ---------- state ----------
 def load_state():
     if STATE_FILE.exists():
@@ -260,7 +331,7 @@ def run_today(args) -> None:
     if args.dry_run:
         print(post)
         return
-    send_telegram(need("TELEGRAM_BOT_TOKEN"), need("TELEGRAM_CHANNEL_ID"), post)
+    send_card(need("TELEGRAM_BOT_TOKEN"), need("TELEGRAM_CHANNEL_ID"), lambda: today_png(ms, now_local), post)
     TODAY_STATE.write_text(today_str)
     print(f"Бүгінгі кесте жарияланды: {len(ms)} матч")
 
@@ -367,7 +438,7 @@ def main() -> None:
             continue
         post = build_post(m)
         if post:
-            send_telegram(bot_token, chat_id, post)
+            send_card(bot_token, chat_id, lambda m=m: result_png(m), post)
             sent += 1
             time.sleep(3)
         posted.add(m["id"])
