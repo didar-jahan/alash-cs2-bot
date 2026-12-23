@@ -23,7 +23,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-STATE_FILE = BASE_DIR / "posted.json"
+STATE_DIR = Path(os.environ.get("CS2BOT_STATE_DIR") or BASE_DIR)   # серверде: /var/lib/cs2bot
+STATE_FILE = STATE_DIR / "posted.json"
 ENV_FILE = BASE_DIR / "settings.txt"
 
 ALLOWED_TIERS = {"s"}          # керек болса: {"s", "a"}
@@ -192,7 +193,7 @@ def save_state(ids: set) -> None:
 
 # ---------- Бүгінгі матчтар ----------
 LOCAL_TZ = timezone(timedelta(hours=5))   # Қызылорда
-TODAY_STATE = BASE_DIR / "today_posted.txt"
+TODAY_STATE = STATE_DIR / "today_posted.txt"
 KZ_MONTHS = ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде",
              "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"]
 
@@ -266,7 +267,7 @@ def run_today(args) -> None:
 
 
 # ---------- Әр картадан кейінгі есеп (тек running матчтар) ----------
-MAPS_STATE = BASE_DIR / "maps_posted.json"
+MAPS_STATE = STATE_DIR / "maps_posted.json"
 
 
 def run_maps(ps_token: str, bot_token: str, chat_id: str, dry: bool = False) -> int:

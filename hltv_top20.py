@@ -14,7 +14,7 @@ from pathlib import Path
 import cs2_results_bot as core
 
 BASE = Path(__file__).resolve().parent
-STATE = BASE / "top20_state.json"
+STATE = core.STATE_DIR / "top20_state.json"
 BIOS = BASE / "top20_bios.json"
 RSS_URL = "https://www.hltv.org/rss/news"
 UA = "Mozilla/5.0 (compatible; AlashCS2Bot/1.0; +https://t.me/alash_news)"
